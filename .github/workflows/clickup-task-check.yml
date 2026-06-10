@@ -1,0 +1,38 @@
+name: clickup-task-check
+
+# Enforces "every PR references a ClickUp task" as a required status check:
+#   branch named exactly CU-<taskid>  -> pass (feature branches)
+#   PR title containing CU-<taskid>   -> pass (promotion PRs: head is 'testing',
+#                                        so the title carries the Prod-Deploys task)
+#   'no-task' label                   -> pass (the ONLY exemption — one-off chores
+#                                        and bot PRs alike; visible and auditable)
+# Reusable: each repo calls this from its own .github/workflows/clickup-task-check.yml
+# so branch protection can require the check per-repo.
+
+on:
+  workflow_call: {}
+
+permissions: {}
+
+jobs:
+  task-reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5 # cost cap — no hung job burns minutes unbounded
+    steps:
+      - name: Require a ClickUp task reference
+        env: # via env, not inline ${{ }}, so PR titles can't inject shell
+          HEAD_BRANCH: ${{ github.head_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, '|') }}
+        run: |
+          case "|$PR_LABELS|" in *'|no-task|'*)
+            echo "OK: 'no-task' label set — exempt (use sparingly)"; exit 0 ;;
+          esac
+          if printf '%s' "$HEAD_BRANCH" | grep -Eq '^CU-[a-z0-9]+$'; then
+            echo "OK: branch '$HEAD_BRANCH' references a ClickUp task"; exit 0
+          fi
+          if printf '%s' "$PR_TITLE" | grep -Eq 'CU-[a-z0-9]+'; then
+            echo "OK: PR title references a ClickUp task"; exit 0
+          fi
+          echo "::error::No ClickUp task reference. Name the branch exactly 'CU-<taskid>', or put 'CU-<taskid>: <description>' in the PR title (promotion PRs), or add the 'no-task' label for a genuine one-off chore."
+          exit 1

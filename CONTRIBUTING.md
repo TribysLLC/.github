@@ -25,6 +25,16 @@ Rebase merging is disabled everywhere. These are enforced per-repo (settings + b
 - Claude contributes through the **tribys-claude GitHub App**: it authors PRs for a human to review, and reviews/approves human-authored PRs. GitHub forbids self-approval, so author and approver always differ.
 - Merging is always a deliberate human decision — approval ≠ merge.
 
+## ClickUp task tracking
+
+Every PR references a ClickUp task — enforced by the reusable `clickup-task-check` workflow in this repo, a required status check in every app repo.
+
+- Work starts as a task in **Product → Tasks**, tagged by the repo(s) it touches (`app` / `back` / `infra`). Cross-repo work is one task with multiple linked PRs.
+- Branch off `testing` named exactly `CU-<taskid>` — no description suffix. The PR title carries the description: `CU-<taskid>: <description>`. Squash-merging keeps the task ID in trunk history, so the contents of any future promotion are derivable from `git log main..testing`.
+- Promotion PRs reference a task in **Product → Prod-Deploys** (one per repo promotion, task-linked to every task it ships): title `CU-<deploytaskid>: Promote testing → main (vX.Y.Z)`. When the version tag ships, the shipped tasks flip to `Deployed`.
+- The **only** exemption is the `no-task` label — one-off chores and bot PRs alike (give dependabot the label via `labels:` in `dependabot.yml`). No author-based bypasses; the label keeps untracked work visible and auditable.
+- Task statuses flow automatically via ClickUp's GitHub integration: branch linked → `In Progress`, PR opened → `In Review`, PR merged → `In Testing`. Single-trunk repos skip `In Testing` (merge = deploy).
+
 ## CI guardrails
 
 - Every workflow job sets `timeout-minutes` (cost cap).
@@ -55,4 +65,8 @@ gh api -X PUT "repos/$REPO/branches/<branch>/protection" --input protection.json
 #    Org Settings → GitHub Apps → tribys-claude → Configure → add repository
 
 # 5. Copy .github/dependabot.yml from an existing repo and adjust ecosystems
+#    (keep the 'no-task' label so dependabot PRs pass the ClickUp task check)
+
+# 6. Copy .github/workflows/clickup-task-check.yml (caller) from an existing
+#    repo and add it to the required checks in step 2
 ```
